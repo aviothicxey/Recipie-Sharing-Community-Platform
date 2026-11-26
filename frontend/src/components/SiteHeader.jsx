@@ -1,8 +1,9 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { getNotifications, markNotificationsRead } from '../services/recipeApi';
 
 function SiteHeader({ onSearch, isAuthenticated, user, token }) {
+  const navigate = useNavigate();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -58,8 +59,9 @@ function SiteHeader({ onSearch, isAuthenticated, user, token }) {
 
   function handleSubmit(event) {
     event.preventDefault();
-    onSearch(query.trim());
-    document.getElementById('recipes')?.scrollIntoView({ behavior: 'smooth' });
+    const search = query.trim();
+    onSearch(search);
+    navigate(`/recipes${search ? `?search=${encodeURIComponent(search)}` : ''}`);
   }
 
   return (
@@ -85,6 +87,7 @@ function SiteHeader({ onSearch, isAuthenticated, user, token }) {
                 placeholder="Search recipes"
                 autoFocus
               />
+              <button type="submit">Search</button>
             </form>
           )}
           <button

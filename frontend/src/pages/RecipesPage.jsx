@@ -1,38 +1,63 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { editorialRecipes } from '../data/content';
 import { getRecipes } from '../services/recipeApi';
 import RecipeCard from '../components/RecipeCard';
 
 function RecipesPage({ savedRecipes, onToggleSave }) {
+  const [searchParams] = useSearchParams();
+  const searchQuery = searchParams.get('search')?.trim() || '';
   const [communityRecipes, setCommunityRecipes] = useState([]);
   const [ingredients, setIngredients] = useState([]);
   const [ingredientInput, setIngredientInput] = useState('');
   const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
+  const [loadedRequest, setLoadedRequest] = useState('');
+  const requestKey = JSON.stringify([ingredients, searchQuery]);
+  const isLoading = loadedRequest !== requestKey;
 
   useEffect(() => {
-    getRecipes(ingredients)
-      .then((response) => setCommunityRecipes(response.data || response))
-      .catch((err) => setError(err.message))
-      .finally(() => setIsLoading(false));
-  }, [ingredients]);
+    let cancelled = false;
+    getRecipes(ingredients, searchQuery)
+      .then((response) => {
+        if (!cancelled) {
+          setCommunityRecipes(response.data || response);
+          setError('');
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadedRequest(requestKey);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ingredients, searchQuery, requestKey]);
 
   function addIngredient(event) {
     event.preventDefault();
     const value = ingredientInput.trim().toLowerCase();
     if (value && !ingredients.includes(value)) {
-      setIsLoading(true);
       setIngredients((current) => [...current, value]);
     }
     setIngredientInput('');
   }
 
-  const filteredEditorialRecipes = ingredients.length
-    ? editorialRecipes.filter((recipe) => ingredients.some((ingredient) => (
-      (recipe.ingredients || []).some((item) => item.name.toLowerCase() === ingredient)
-    )))
-    : editorialRecipes;
+  const filteredEditorialRecipes = editorialRecipes.filter((recipe) => {
+    const matchesIngredients = !ingredients.length || ingredients.some((ingredient) => (
+      (recipe.ingredients || []).some((item) => item.name.toLowerCase().includes(ingredient))
+    ));
+    const searchableText = [
+      recipe.title,
+      recipe.category,
+      recipe.cuisine,
+      recipe.description,
+      ...(recipe.tags || []),
+      ...(recipe.ingredients || []).map((item) => item.name),
+    ].filter(Boolean).join(' ').toLowerCase();
+    return matchesIngredients && searchableText.includes(searchQuery.toLowerCase());
+  });
 
   return (
     <main className="listing-page">
@@ -46,10 +71,11 @@ function RecipesPage({ savedRecipes, onToggleSave }) {
           <div><p className="eyebrow">Community recipes</p><h2>Find your next favourite</h2></div>
           <Link className="pill-button pill-button--green" to="/create-recipe">Share a recipe <span>→</span></Link>
         </div>
+        {searchQuery && <p className="search-summary">Search results for <strong>&quot;{searchQuery}&quot;</strong></p>}
         <form className="ingredient-filter" onSubmit={addIngredient}>
           <label htmlFor="ingredient-search">Filter by ingredients</label>
           <div><input id="ingredient-search" value={ingredientInput} onChange={(event) => setIngredientInput(event.target.value)} placeholder="Add an ingredient, e.g. tomato" /><button className="pill-button pill-button--green" type="submit">Add</button></div>
-          <div className="ingredient-chips">{ingredients.map((ingredient) => <button type="button" key={ingredient} onClick={() => { setIsLoading(true); setIngredients((current) => current.filter((item) => item !== ingredient)); }}>{ingredient} ×</button>)}</div>
+          <div className="ingredient-chips">{ingredients.map((ingredient) => <button type="button" key={ingredient} onClick={() => setIngredients((current) => current.filter((item) => item !== ingredient))}>{ingredient} ×</button>)}</div>
           <small>A recipe appears when it contains any one of the ingredients you add.</small>
         </form>
         {error && <p className="api-note">Community recipes could not load: {error}</p>}
@@ -64,9 +90,9 @@ function RecipesPage({ savedRecipes, onToggleSave }) {
             />
           ))}
         </div>
-        {!filteredEditorialRecipes.length && <p className="empty-results">No editorial recipes contain those ingredients.</p>}
+        {!filteredEditorialRecipes.length && <p className="empty-results">No editorial recipes match your search and ingredients.</p>}
         <h3 className="content-subheading">Community recipes</h3>
-        {isLoading ? <p className="empty-results">Loading community recipes...</p> : communityRecipes.length ? <div className="recipe-grid">{communityRecipes.map((recipe) => <RecipeCard key={recipe._id} recipe={recipe} isSaved={savedRecipes.some((saved) => (saved._id || saved.id) === recipe._id)} onToggleSave={onToggleSave} />)}</div> : <p className="empty-results">No community recipes match those ingredients yet.</p>}
+        {isLoading ? <p className="empty-results">Loading community recipes...</p> : communityRecipes.length ? <div className="recipe-grid">{communityRecipes.map((recipe) => <RecipeCard key={recipe._id} recipe={recipe} isSaved={savedRecipes.some((saved) => (saved._id || saved.id) === recipe._id)} onToggleSave={onToggleSave} />)}</div> : <p className="empty-results">No community recipes match your search and ingredients yet.</p>}
       </section>
     </main>
   );

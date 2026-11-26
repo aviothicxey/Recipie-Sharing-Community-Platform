@@ -12,9 +12,10 @@ async function readApiResponse(response, fallbackMessage) {
   return result;
 }
 
-export async function getRecipes(ingredients = []) {
+export async function getRecipes(ingredients = [], search = '') {
   const params = new URLSearchParams();
   ingredients.forEach((ingredient) => params.append('ingredients', ingredient));
+  if (search.trim()) params.set('search', search.trim());
   const query = params.toString();
   const response = await fetch(`${API_URL}/api/recipes${query ? `?${query}` : ''}`, { cache: 'no-store' });
 

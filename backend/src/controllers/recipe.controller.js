@@ -53,7 +53,10 @@ async function listRecipes(req, res, next) {
             .map((ingredient) => ingredient.trim().toLowerCase())
             .filter(Boolean);
         if (selectedIngredients.length) {
-            filter['ingredients.name'] = { $in: selectedIngredients.map((ingredient) => new RegExp(`^${escapeRegex(ingredient)}$`, 'i')) };
+            const ingredientPatterns = selectedIngredients.map(
+                (ingredient) => new RegExp(escapeRegex(ingredient), 'i')
+            );
+            filter['ingredients.name'] = { $in: ingredientPatterns };
         }
 
         if (cursor) {
