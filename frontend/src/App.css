@@ -221,6 +221,7 @@ button { font: inherit; }
 .ingredient-filter small { display: block; margin-top: .8rem; color: #806e62; }
 .ingredient-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .ingredient-chips button { padding: .4rem .7rem; border: 0; border-radius: 999px; background: var(--green); color: #fffaf0; cursor: pointer; font-size: .75rem; }
+.filter-clear { margin-top: .75rem; border: 0; background: transparent; color: var(--green); cursor: pointer; }
 .empty-profile { padding: 4rem 1.5rem; background: #fffaf0; text-align: center; }
 .empty-profile h3 { margin: 0 0 .6rem; font-family: 'Playfair Display', serif; font-size: 2rem; }
 .empty-profile p { margin: 0 0 1.5rem; color: #806e62; }

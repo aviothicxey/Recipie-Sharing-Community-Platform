@@ -5,7 +5,7 @@ import { getRecipes } from '../services/recipeApi';
 import RecipeCard from '../components/RecipeCard';
 
 function RecipesPage({ savedRecipes, onToggleSave }) {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const searchQuery = searchParams.get('search')?.trim() || '';
   const [communityRecipes, setCommunityRecipes] = useState([]);
   const [ingredients, setIngredients] = useState([]);
@@ -44,6 +44,16 @@ function RecipesPage({ savedRecipes, onToggleSave }) {
     setIngredientInput('');
   }
 
+  function clearFilters() {
+    setIngredients([]);
+    setIngredientInput('');
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('search');
+      return next;
+    });
+  }
+
   const filteredEditorialRecipes = editorialRecipes.filter((recipe) => {
     const matchesIngredients = !ingredients.length || ingredients.some((ingredient) => (
       (recipe.ingredients || []).some((item) => item.name.toLowerCase().includes(ingredient))
@@ -76,6 +86,7 @@ function RecipesPage({ savedRecipes, onToggleSave }) {
           <label htmlFor="ingredient-search">Filter by ingredients</label>
           <div><input id="ingredient-search" value={ingredientInput} onChange={(event) => setIngredientInput(event.target.value)} placeholder="Add an ingredient, e.g. tomato" /><button className="pill-button pill-button--green" type="submit">Add</button></div>
           <div className="ingredient-chips">{ingredients.map((ingredient) => <button type="button" key={ingredient} onClick={() => setIngredients((current) => current.filter((item) => item !== ingredient))}>{ingredient} ×</button>)}</div>
+          {(ingredients.length > 0 || searchQuery) && <button className="text-link filter-clear" type="button" onClick={clearFilters}>Clear filters</button>}
           <small>A recipe appears when it contains any one of the ingredients you add.</small>
         </form>
         {error && <p className="api-note">Community recipes could not load: {error}</p>}

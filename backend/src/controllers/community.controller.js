@@ -166,8 +166,14 @@ async function postMessage(req, res, next) {
 
 async function listComments(req, res, next) {
     try {
-        if (!validId(req.params.recipeId)) return res.status(400).json({ message: 'Invalid recipe id' });
-        const comments = await Comment.find({ recipeId: req.params.recipeId })
+        const recipeId = req.params.recipeId;
+        const filter = validId(recipeId)
+            ? { recipeId }
+            : /^[a-z0-9-]{1,140}$/i.test(recipeId)
+                ? { editorialRecipeId: recipeId }
+                : null;
+        if (!filter) return res.status(400).json({ message: 'Invalid recipe id' });
+        const comments = await Comment.find(filter)
             .populate('authorId', 'name avatarUrl')
             .sort({ createdAt: 1 });
         return res.json(comments);

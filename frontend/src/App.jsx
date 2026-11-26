@@ -114,7 +114,7 @@ function App({ googleEnabled, clerkSignedIn, clerkAuth, clerkError, clerkSignOut
           <Route path="/blog/:id" element={<BlogPostPage posts={communityBlogPosts} />} />
           <Route path="/recipes" element={<RecipesPage savedRecipes={savedRecipes} onToggleSave={handleToggleSave} />} />
           <Route path="/recipes/:id/edit" element={auth ? <CreateRecipePage auth={auth} isEditing onCreated={handleRecipeCreated} /> : signIn} />
-          <Route path="/recipes/:id" element={auth ? <RecipeDetailPage auth={auth} savedRecipes={savedRecipes} onToggleSave={handleToggleSave} /> : signIn} />
+          <Route path="/recipes/:id" element={<RecipeDetailPage auth={auth} savedRecipes={savedRecipes} onToggleSave={handleToggleSave} />} />
           <Route path="/story" element={<StoryPage />} />
           <Route path="/admin" element={clerkSignedIn && !auth ? signIn : <AdminPage key={userId} auth={auth} onAuthenticated={handleAuthenticated} />} />
           <Route path="/create-recipe" element={auth ? <CreateRecipePage auth={auth} onCreated={handleRecipeCreated} /> : signIn} />

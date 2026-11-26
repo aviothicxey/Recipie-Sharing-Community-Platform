@@ -9,51 +9,41 @@ function RecipeDetailPage({ auth, savedRecipes, onToggleSave }) {
   const fallback = editorialRecipes.find((recipe) => recipe.id === id);
   const [recipe, setRecipe] = useState(fallback);
   const [error, setError] = useState('');
+  const [commentError, setCommentError] = useState('');
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState('');
   const [replyTo, setReplyTo] = useState(null);
   const [replyText, setReplyText] = useState('');
 
-  
-useEffect(() => {
-  if (fallback) return;
+  useEffect(() => {
+    let cancelled = false;
 
-  let cancelled = false;
-
-  async function loadRecipe() {
-    try {
-      const loadedRecipe = await getRecipe(id);
-
-      if (cancelled) return;
-
-      setRecipe(loadedRecipe);
+    async function loadRecipeAndComments() {
+      let loadedRecipe = fallback;
+      if (!loadedRecipe) {
+        try {
+          loadedRecipe = await getRecipe(id);
+          if (cancelled) return;
+          setRecipe(loadedRecipe);
+        } catch (err) {
+          if (!cancelled) setError(err.message);
+          return;
+        }
+      }
 
       try {
-        const loadedComments = await getComments(
-          loadedRecipe._id || id
-        );
-
-        if (!cancelled) {
-          setComments(loadedComments);
-        }
-      } catch (commentError) {
-        console.error("Failed to load comments:", commentError);
-      }
-
-    } catch (err) {
-      if (!cancelled) {
-        setError(err.message);
+        const loadedComments = await getComments(loadedRecipe._id || loadedRecipe.id || id);
+        if (!cancelled) setComments(loadedComments);
+      } catch (err) {
+        if (!cancelled) setCommentError(err.message);
       }
     }
-  }
 
-  loadRecipe();
-
-  return () => {
-    cancelled = true;
-  };
-}, [id, fallback]);
-
+    loadRecipeAndComments();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, fallback]);
 
   if (error) {
     return <main className="detail-page"><BackButton fallback="/recipes" label="recipes" /><div className="empty-results"><h1>Recipe unavailable</h1><p>{error}</p><Link className="pill-button pill-button--green" to="/recipes">Back to recipes <span>→</span></Link></div></main>;
@@ -64,6 +54,7 @@ useEffect(() => {
   const steps = recipe.steps || [];
   const authorId = typeof recipe.authorId === 'object' ? recipe.authorId?._id : recipe.authorId;
   const canEdit = recipe.contentType !== 'editorial' && String(authorId) === String(auth?.user?.id);
+  const isEditorial = recipe.contentType === 'editorial';
   const recipeId = recipe._id || recipe.id;
   const isSaved = savedRecipes.some((saved) => (saved._id || saved.id) === recipeId);
   const category = recipe.category || recipe.cuisine || 'Recipe';
@@ -76,8 +67,9 @@ useEffect(() => {
       const comment = await createComment(recipeId, commentText, auth.token);
       setComments((current) => [...current, comment]);
       setCommentText('');
+      setCommentError('');
     } catch (err) {
-      setError(err.message);
+      setCommentError(err.message);
     }
   }
 
@@ -89,8 +81,9 @@ useEffect(() => {
       setComments((current) => [...current, reply]);
       setReplyTo(null);
       setReplyText('');
+      setCommentError('');
     } catch (err) {
-      setError(err.message);
+      setCommentError(err.message);
     }
   }
   return (
@@ -132,23 +125,25 @@ useEffect(() => {
         <h2>How to make it</h2>
         <ol>{steps.length ? steps.map((step, index) => <li key={index}><span>{String(index + 1).padStart(2, '0')}</span>{step.text || step}</li>) : <li>Follow along and enjoy the process.</li>}</ol>
       </section>
-      {!fallback && <section className="recipe-comments">
+      <section className="recipe-comments">
         <p className="eyebrow">Cook together</p>
         <h2>Questions & answers</h2>
-        <form className="comment-form" onSubmit={handleComment}>
+        {commentError && <p className="api-note" role="alert">Comments could not be loaded: {commentError}</p>}
+        {!isEditorial && auth && <form className="comment-form" onSubmit={handleComment}>
           <input value={commentText} onChange={(event) => setCommentText(event.target.value)} placeholder="Ask the recipe creator a question..." maxLength={1000} />
           <button className="pill-button pill-button--green" type="submit">Ask</button>
-        </form>
+        </form>}
+        {!isEditorial && !auth && <p className="api-note">Sign in to ask a question or reply.</p>}
         <div className="comment-list">
           {comments.filter((comment) => !comment.parentId).map((comment) => <article className="comment-item" key={comment._id}>
             <strong>{comment.authorId.name}</strong><p>{comment.text}</p>
-            <button type="button" className="comment-reply" onClick={() => setReplyTo(comment._id)}>Reply</button>
+            {!isEditorial && auth && <button type="button" className="comment-reply" onClick={() => setReplyTo(comment._id)}>Reply</button>}
             {comments.filter((reply) => String(reply.parentId) === String(comment._id)).map((reply) => <div className="comment-reply-item" key={reply._id}><strong>{reply.authorId.name}</strong><p>{reply.text}</p></div>)}
-            {replyTo === comment._id && <form className="comment-form comment-form--reply" onSubmit={handleReply}><input value={replyText} onChange={(event) => setReplyText(event.target.value)} placeholder="Write an answer..." maxLength={1000} /><button className="pill-button pill-button--green" type="submit">Reply</button></form>}
+            {!isEditorial && auth && replyTo === comment._id && <form className="comment-form comment-form--reply" onSubmit={handleReply}><input value={replyText} onChange={(event) => setReplyText(event.target.value)} placeholder="Write an answer..." maxLength={1000} /><button className="pill-button pill-button--green" type="submit">Reply</button></form>}
           </article>)}
-          {!comments.length && <p className="api-note">Be the first to ask a question about this recipe.</p>}
+          {!commentError && !comments.length && <p className="api-note">{isEditorial ? 'No questions are available for this editorial recipe yet.' : 'Be the first to ask a question about this recipe.'}</p>}
         </div>
-      </section>}
+      </section>
     </main>
   );
 }
